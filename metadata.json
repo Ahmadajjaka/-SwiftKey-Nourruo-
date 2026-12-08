@@ -1,0 +1,6 @@
+{
+  "name": "نور ورحمة",
+  "description": "تطبيق إسلامي متكامل يعمل دون إنترنت — صدقة جارية عن روح الحجة نفّوس يوسف شيخو النبهان",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

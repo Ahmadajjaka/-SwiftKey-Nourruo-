@@ -248,22 +248,29 @@ class QuranPlayerController(
     }
 
     fun previewMuadhin(muadhinId: String) {
-        val muadhin = AudioCatalog.findMuadhin(muadhinId)
-        val uri = if (muadhin.rawResId != null) {
-            Uri.parse("android.resource://${context.packageName}/${muadhin.rawResId}")
-        } else {
-            Uri.parse(muadhin.downloadUrl ?: return)
-        }
-        _state.update { it.copy(isPreviewingMuadhin = true, errorMessage = null) }
-        ensureConnected { ctrl ->
-            val item = MediaItem.Builder()
-                .setUri(uri)
-                .setMediaMetadata(MediaMetadata.Builder().setTitle(muadhin.nameAr).build())
-                .build()
-            ctrl.setMediaItem(item)
-            ctrl.setPlaybackSpeed(1.0f)
-            ctrl.prepare()
-            ctrl.play()
+        scope.launch {
+            val muadhin = AudioCatalog.findMuadhin(muadhinId)
+            val localFile = if (muadhin.rawResId == null) {
+                downloadManager.resolveLocalMuadhinFile(muadhinId)
+            } else null
+
+            val uri = when {
+                muadhin.rawResId != null -> Uri.parse("android.resource://${context.packageName}/${muadhin.rawResId}")
+                localFile != null -> Uri.fromFile(localFile)
+                muadhin.downloadUrl != null -> Uri.parse(muadhin.downloadUrl)
+                else -> return@launch
+            }
+            _state.update { it.copy(isPreviewingMuadhin = true, errorMessage = null) }
+            ensureConnected { ctrl ->
+                val item = MediaItem.Builder()
+                    .setUri(uri)
+                    .setMediaMetadata(MediaMetadata.Builder().setTitle(muadhin.nameAr).build())
+                    .build()
+                ctrl.setMediaItem(item)
+                ctrl.setPlaybackSpeed(1.0f)
+                ctrl.prepare()
+                ctrl.play()
+            }
         }
     }
 

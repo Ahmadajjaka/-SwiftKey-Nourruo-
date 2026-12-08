@@ -66,15 +66,23 @@ object AudioCatalog {
             locationAr = "مضمّن محلياً — يعمل دون إنترنت فوراً",
             rawResId = R.raw.adhan_makkah,
             downloadUrl = null,
-            approxSizeKb = 655
+            approxSizeKb = 656
         ),
         MuadhinVoice(
             id = "madinah",
-            nameAr = "أذان المسجد النبوي (المدينة المنورة)",
+            nameAr = "أذان المسجد النبوي (المدينة المنورة — عصام بخاري)",
+            locationAr = "مضمّن محلياً — يعمل دون إنترنت فوراً",
+            rawResId = R.raw.adhan_madinah,
+            downloadUrl = null,
+            approxSizeKb = 2832
+        ),
+        MuadhinVoice(
+            id = "ali_mullah",
+            nameAr = "أذان المسجد الحرام (الشيخ علي أحمد ملا)",
             locationAr = "تنزيل اختياري — يعمل دون إنترنت بعد التحميل",
             rawResId = null,
-            downloadUrl = "https://www.islamcan.com/audio/adhan/azan2.mp3",
-            approxSizeKb = 720
+            downloadUrl = "https://archive.org/download/LiveAdhan/Sheikh%20Ali%20Bin%20Ahmed%20Mullah.mp3",
+            approxSizeKb = 2063
         ),
         MuadhinVoice(
             id = "alaqsa",
@@ -82,15 +90,39 @@ object AudioCatalog {
             locationAr = "تنزيل اختياري — يعمل دون إنترنت بعد التحميل",
             rawResId = null,
             downloadUrl = "https://www.islamcan.com/audio/adhan/azan3.mp3",
-            approxSizeKb = 680
+            approxSizeKb = 958
         ),
         MuadhinVoice(
             id = "afasy_adhan",
-            nameAr = "أذان بصوت مشاري العفاسي",
+            nameAr = "أذان بصوت الشيخ مشاري راشد العفاسي",
             locationAr = "تنزيل اختياري — يعمل دون إنترنت بعد التحميل",
             rawResId = null,
-            downloadUrl = "https://www.islamcan.com/audio/adhan/azan20.mp3",
-            approxSizeKb = 580
+            downloadUrl = "https://archive.org/download/adhan.notifications/Mishary_Rashid_al_Afasy_Fajr_Adhan.mp3",
+            approxSizeKb = 3034
+        ),
+        MuadhinVoice(
+            id = "qatami_adhan",
+            nameAr = "أذان بصوت الشيخ ناصر القطامي",
+            locationAr = "تنزيل اختياري — يعمل دون إنترنت بعد التحميل",
+            rawResId = null,
+            downloadUrl = "https://archive.org/download/adhan.notifications/Nasser_al_Qatami_Adhan.mp3",
+            approxSizeKb = 1131
+        ),
+        MuadhinVoice(
+            id = "numani_madinah",
+            nameAr = "أذان الأداء المدني والنعماني (عبد المجيد السريحي)",
+            locationAr = "تنزيل اختياري — يعمل دون إنترنت بعد التحميل",
+            rawResId = null,
+            downloadUrl = "https://archive.org/download/athan-nasTv/athan-nasTv.mp3",
+            approxSizeKb = 2938
+        ),
+        MuadhinVoice(
+            id = "hamathani_adhan",
+            nameAr = "أذان بصوت الشيخ ماجد الهمذاني",
+            locationAr = "تنزيل اختياري — يعمل دون إنترنت بعد التحميل",
+            rawResId = null,
+            downloadUrl = "https://archive.org/download/adhan.notifications/Majed_al_Hamathani_Adhan.mp3",
+            approxSizeKb = 1808
         )
     )
 

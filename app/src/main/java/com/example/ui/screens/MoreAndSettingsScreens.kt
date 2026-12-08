@@ -239,8 +239,13 @@ fun MuadhinLibraryScreen(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(m.nameAr, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                val statusText = when {
+                                    m.rawResId != null -> "مضمّن محلياً — جاهز دون إنترنت (${m.approxSizeKb} كيلوبايت)"
+                                    dlId in downloadedIds -> "محمّل محلياً — يعمل دون إنترنت (${m.approxSizeKb} كيلوبايت)"
+                                    else -> "تنزيل اختياري (${m.approxSizeKb} كيلوبايت تقريباً)"
+                                }
                                 Text(
-                                    "${m.locationAr} (${m.approxSizeKb} كيلوبايت تقريباً)",
+                                    statusText,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (isLocalReady) SemanticSuccess else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -248,10 +253,22 @@ fun MuadhinLibraryScreen(
                             if (progress != null) {
                                 CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                             } else if (m.rawResId != null) {
-                                if (isSelected) Icon(Icons.Default.CheckCircle, contentDescription = "محدد", tint = EmeraldDeep)
+                                if (isSelected) {
+                                    Icon(Icons.Default.CheckCircle, contentDescription = "محدد", tint = EmeraldDeep)
+                                } else {
+                                    TextButton(onClick = { onSelectMuadhin(m.id) }) {
+                                        Text("اختيار", fontWeight = FontWeight.Bold)
+                                    }
+                                }
                             } else if (dlId in downloadedIds) {
-                                Row {
-                                    if (isSelected) Icon(Icons.Default.CheckCircle, contentDescription = "محدد", tint = EmeraldDeep)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (isSelected) {
+                                        Icon(Icons.Default.CheckCircle, contentDescription = "محدد", tint = EmeraldDeep)
+                                    } else {
+                                        TextButton(onClick = { onSelectMuadhin(m.id) }) {
+                                            Text("اختيار", fontWeight = FontWeight.Bold)
+                                        }
+                                    }
                                     IconButton(onClick = { onDeleteDownload(dlId) }) {
                                         Icon(Icons.Default.Delete, contentDescription = "حذف الصوت", tint = MaterialTheme.colorScheme.error)
                                     }

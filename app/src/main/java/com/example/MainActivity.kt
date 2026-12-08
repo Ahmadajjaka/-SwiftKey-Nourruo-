@@ -146,6 +146,7 @@ private fun NoorAppRoot(
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val assistantMessages by viewModel.assistantMessages.collectAsStateWithLifecycle()
     val assistantLoading by viewModel.assistantLoading.collectAsStateWithLifecycle()
+    val assistantStatusHint by viewModel.assistantStatusHint.collectAsStateWithLifecycle()
     val audioState by viewModel.playerController.state.collectAsStateWithLifecycle()
     val downloadProgress by viewModel.downloadManager.downloadProgress.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
@@ -495,7 +496,10 @@ private fun NoorAppRoot(
                     IslamicAssistantScreen(
                         messages = assistantMessages,
                         isLoading = assistantLoading,
+                        statusHint = assistantStatusHint,
                         onSendMessage = { viewModel.sendAssistantMessage(it) },
+                        onRetryMessage = { viewModel.retryAssistantMessage(it) },
+                        onOpenOfflineSearch = { navController.navigate(SearchRoute) },
                         onBack = { navController.popBackStack() }
                     )
                 }

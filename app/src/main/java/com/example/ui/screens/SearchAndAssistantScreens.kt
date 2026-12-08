@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -34,6 +35,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -191,7 +193,10 @@ fun GlobalSearchScreen(
 fun IslamicAssistantScreen(
     messages: List<AssistantChatItem>,
     isLoading: Boolean,
+    statusHint: String? = null,
     onSendMessage: (String) -> Unit,
+    onRetryMessage: (String) -> Unit = onSendMessage,
+    onOpenOfflineSearch: () -> Unit = {},
     onBack: () -> Unit
 ) {
     var input by remember { mutableStateOf("") }
@@ -245,12 +250,51 @@ fun IslamicAssistantScreen(
                             color = if (msg.isUser) EmeraldDeep else MaterialTheme.colorScheme.surface,
                             border = if (msg.isUser) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                         ) {
-                            Text(
-                                text = msg.text,
-                                modifier = Modifier.padding(14.dp),
-                                color = if (msg.isUser) Color.White else MaterialTheme.colorScheme.onSurface,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Text(
+                                    text = msg.text,
+                                    color = if (msg.isUser) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                if (msg.isError && !msg.isUser) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        if (!msg.retryPrompt.isNullOrBlank()) {
+                                            TextButton(
+                                                onClick = { onRetryMessage(msg.retryPrompt) },
+                                                enabled = !isLoading,
+                                                modifier = Modifier.testTag("assistant_retry_button")
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Refresh,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp),
+                                                    tint = EmeraldDeep
+                                                )
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text("إعادة المحاولة", color = EmeraldDeep)
+                                            }
+                                        }
+                                        TextButton(
+                                            onClick = onOpenOfflineSearch,
+                                            modifier = Modifier.testTag("assistant_offline_search_button")
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Search,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                                tint = EmeraldDeep
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("البحث دون إنترنت", color = EmeraldDeep)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -263,7 +307,10 @@ fun IslamicAssistantScreen(
                         ) {
                             CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = EmeraldDeep)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("جارٍ إعداد الإجابة...", style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                text = statusHint ?: "جارٍ إعداد الإجابة...",
+                                style = MaterialTheme.typography.labelSmall
+                            )
                         }
                     }
                 }

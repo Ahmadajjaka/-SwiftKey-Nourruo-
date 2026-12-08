@@ -1,5 +1,6 @@
 package com.example.data.network
 
+import androidx.annotation.Keep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -12,19 +13,24 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Dns
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
+@Keep
 @Serializable
 data class ChatMessagePayload(
     val role: String,
     val content: String
 )
 
+@Keep
 @Serializable
 data class WorkerChatRequest(
     val model: String = "deepseek/deepseek-v4.1-flash:free",
@@ -40,11 +46,18 @@ class IslamicAssistantClient {
 
     private val endpointUrl = "https://bajaj.ghifaramamo.workers.dev/chat"
 
+    private val ipv4FirstDns = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> =
+            Dns.SYSTEM.lookup(hostname).sortedBy { if (it is Inet4Address) 0 else 1 }
+    }
+
     private val client = OkHttpClient.Builder()
+        .dns(ipv4FirstDns)
+        .retryOnConnectionFailure(true)
         .connectTimeout(25, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS)
         .writeTimeout(25, TimeUnit.SECONDS)
-        .callTimeout(110, TimeUnit.SECONDS)
+        .callTimeout(120, TimeUnit.SECONDS)
         .build()
 
     private val json = Json {
@@ -52,7 +65,10 @@ class IslamicAssistantClient {
         encodeDefaults = true
     }
 
-    suspend fun ask(history: List<ChatMessagePayload>): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun ask(
+        history: List<ChatMessagePayload>,
+        onStatusUpdate: ((String?) -> Unit)? = null
+    ): Result<String> = withContext(Dispatchers.IO) {
         val fullMessages = listOf(
             ChatMessagePayload(role = "system", content = ISLAMIC_GUARDRAIL_PROMPT)
         ) + history.takeLast(10)
@@ -67,57 +83,78 @@ class IslamicAssistantClient {
         )
 
         var lastError: Throwable? = null
-        val delaysMs = longArrayOf(0L, 1200L, 2500L, 4000L)
+        var nextRetryAfterMs: Long? = null
+        val delaysMs = longArrayOf(0L, 1500L, 3000L, 5000L, 7000L)
 
-        for (attempt in delaysMs.indices) {
-            if (delaysMs[attempt] > 0L) delay(delaysMs[attempt])
+        try {
+            for (attempt in delaysMs.indices) {
+                if (attempt > 0) {
+                    val waitMs = nextRetryAfterMs ?: delaysMs[attempt]
+                    nextRetryAfterMs = null
+                    onStatusUpdate?.invoke(
+                        "الخادم مزدحم، جاري إعادة المحاولة (${attempt + 1}/${delaysMs.size})..."
+                    )
+                    delay(waitMs)
+                }
 
-            try {
-                val request = Request.Builder()
-                    .url(endpointUrl)
-                    .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
-                    .header("Accept", "application/json")
-                    .header("Content-Type", "application/json")
-                    .header("User-Agent", "NoorWaRahmaAndroid/1.0")
-                    .build()
+                try {
+                    val request = Request.Builder()
+                        .url(endpointUrl)
+                        .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                        .header("Accept", "application/json")
+                        .header("Content-Type", "application/json")
+                        .header("User-Agent", "NoorWaRahmaAndroid/1.0")
+                        .build()
 
-                client.newCall(request).execute().use { response ->
-                    val rawBody = response.body?.string().orEmpty()
-                    if (response.isSuccessful) {
-                        val parsed = extractAnswer(rawBody)
-                        if (parsed.isNotBlank()) {
-                            return@withContext Result.success(parsed)
-                        }
-                        lastError = AssistantHttpException(502, "لم يكتمل الرد من الخادم، يرجى المحاولة مجدداً.")
-                    } else {
-                        val shouldRetry = response.code == 429 || response.code >= 500
-                        val err = AssistantHttpException(
-                            response.code,
-                            if (response.code == 429) {
-                                "الخادم مشغول حالياً بسبب كثرة الطلبات، جرب مرة أخرى بعد قليل."
-                            } else {
-                                "تعذر الاتصال بالمساعد (${response.code})"
+                    client.newCall(request).execute().use { response ->
+                        val rawBody = response.body?.string().orEmpty()
+                        if (response.isSuccessful) {
+                            val parsed = extractAnswer(rawBody)
+                            if (parsed.isNotBlank()) {
+                                return@withContext Result.success(parsed)
                             }
-                        )
-                        lastError = err
-                        if (!shouldRetry) {
-                            return@withContext Result.failure(err)
+                            lastError = AssistantHttpException(
+                                502,
+                                "لم يكتمل الرد من الخادم، يرجى المحاولة مجدداً."
+                            )
+                        } else {
+                            val shouldRetry = response.code == 429 || response.code >= 500
+                            if (response.code == 429) {
+                                val retrySec = response.header("Retry-After")?.trim()?.toLongOrNull()
+                                if (retrySec != null && retrySec > 0L) {
+                                    nextRetryAfterMs = (retrySec * 1000L).coerceIn(1000L, 10_000L)
+                                }
+                            }
+                            val err = AssistantHttpException(
+                                response.code,
+                                if (response.code == 429) {
+                                    "الخادم مشغول حالياً بسبب كثرة الطلبات، جرب مرة أخرى بعد قليل."
+                                } else {
+                                    "تعذر الاتصال بالمساعد (${response.code})"
+                                }
+                            )
+                            lastError = err
+                            if (!shouldRetry) {
+                                return@withContext Result.failure(err)
+                            }
                         }
                     }
-                }
-            } catch (e: AssistantHttpException) {
-                lastError = e
-                if (e.code != 429 && e.code < 500) {
+                } catch (e: AssistantHttpException) {
+                    lastError = e
+                    if (e.code != 429 && e.code < 500) {
+                        return@withContext Result.failure(e)
+                    }
+                } catch (e: IOException) {
+                    lastError = e
+                } catch (e: Exception) {
                     return@withContext Result.failure(e)
                 }
-            } catch (e: IOException) {
-                lastError = e
-            } catch (e: Exception) {
-                return@withContext Result.failure(e)
             }
-        }
 
-        Result.failure(lastError ?: IOException("تعذر الاتصال بخادم المساعد"))
+            Result.failure(lastError ?: IOException("تعذر الاتصال بخادم المساعد"))
+        } finally {
+            onStatusUpdate?.invoke(null)
+        }
     }
 
     internal fun encodeRequestForTest(history: List<ChatMessagePayload>): String =

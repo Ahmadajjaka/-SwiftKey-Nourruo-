@@ -84,7 +84,8 @@ data class GlobalSearchResults(
 data class AssistantChatItem(
     val isUser: Boolean,
     val text: String,
-    val isError: Boolean = false
+    val isError: Boolean = false,
+    val retryPrompt: String? = null
 )
 
 class NoorViewModel(application: Application) : AndroidViewModel(application) {
@@ -166,6 +167,9 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _assistantLoading = MutableStateFlow(false)
     val assistantLoading: StateFlow<Boolean> = _assistantLoading.asStateFlow()
+
+    private val _assistantStatusHint = MutableStateFlow<String?>(null)
+    val assistantStatusHint: StateFlow<String?> = _assistantStatusHint.asStateFlow()
 
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
@@ -634,40 +638,54 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Islamic Assistant
+    fun retryAssistantMessage(prompt: String) {
+        if (prompt.isBlank() || _assistantLoading.value) return
+        sendAssistantMessage(prompt)
+    }
+
     fun sendAssistantMessage(prompt: String) {
         val trimmed = prompt.trim()
         if (trimmed.isBlank() || _assistantLoading.value) return
         _assistantMessages.update { it + AssistantChatItem(isUser = true, text = trimmed) }
         _assistantLoading.value = true
+        _assistantStatusHint.value = null
 
         viewModelScope.launch {
-            val payloadHistory = _assistantMessages.value
-                .drop(1)
-                .filter { !it.isError }
-                .map {
-                    ChatMessagePayload(
-                        role = if (it.isUser) "user" else "assistant",
-                        content = it.text
-                    )
+            try {
+                val payloadHistory = _assistantMessages.value
+                    .drop(1)
+                    .filter { !it.isError }
+                    .map {
+                        ChatMessagePayload(
+                            role = if (it.isUser) "user" else "assistant",
+                            content = it.text
+                        )
+                    }
+                val result = container.assistantClient.ask(
+                    history = payloadHistory,
+                    onStatusUpdate = { hint -> _assistantStatusHint.value = hint }
+                )
+                val err = result.exceptionOrNull()
+                if (err == null) {
+                    _assistantMessages.update {
+                        it + AssistantChatItem(isUser = false, text = result.getOrThrow())
+                    }
+                } else {
+                    val reason = err.localizedMessage?.takeIf { it.isNotBlank() }
+                        ?: "تعذر الوصول إلى الخادم"
+                    _assistantMessages.update {
+                        it + AssistantChatItem(
+                            isUser = false,
+                            text = "$reason\nيمكنك أيضاً استخدام «البحث الإسلامي الشامل» و«مكتبة الأذكار والأدعية» دون إنترنت في أي وقت.",
+                            isError = true,
+                            retryPrompt = trimmed
+                        )
+                    }
                 }
-            val result = container.assistantClient.ask(payloadHistory)
-            val err = result.exceptionOrNull()
-            if (err == null) {
-                _assistantMessages.update {
-                    it + AssistantChatItem(isUser = false, text = result.getOrThrow())
-                }
-            } else {
-                val reason = err.localizedMessage?.takeIf { it.isNotBlank() }
-                    ?: "تعذر الوصول إلى الخادم"
-                _assistantMessages.update {
-                    it + AssistantChatItem(
-                        isUser = false,
-                        text = "$reason\nيمكنك أيضاً استخدام «البحث الإسلامي الشامل» و«مكتبة الأذكار والأدعية» دون إنترنت في أي وقت.",
-                        isError = true
-                    )
-                }
+            } finally {
+                _assistantStatusHint.value = null
+                _assistantLoading.value = false
             }
-            _assistantLoading.value = false
         }
     }
 

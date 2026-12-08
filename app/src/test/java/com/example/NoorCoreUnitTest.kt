@@ -180,4 +180,49 @@ class NoorCoreUnitTest {
         }
         assertEquals(429, caughtCode)
     }
+
+    @Test
+    fun `muadhin catalog provides 2 offline voices and 6 verified downloadable voices`() {
+        val voices = com.example.data.audio.AudioCatalog.muadhins
+        assertEquals(8, voices.size)
+        val bundled = voices.filter { it.rawResId != null }
+        assertEquals(2, bundled.size)
+        assertEquals(setOf("makkah", "madinah"), bundled.map { it.id }.toSet())
+
+        val downloadableIds = voices.filter { it.rawResId == null }.map { it.id }.toSet()
+        assertEquals(
+            setOf("ali_mullah", "alaqsa", "afasy_adhan", "qatami_adhan", "numani_madinah", "hamathani_adhan"),
+            downloadableIds
+        )
+        assertTrue(voices.filter { it.rawResId == null }.all { it.downloadUrl?.startsWith("https://") == true })
+    }
+
+    @Test
+    fun `audio validator accepts padded mpeg or id3 files and rejects html or truncated files`() {
+        val id3File = java.io.File.createTempFile("test_id3", ".mp3").apply { deleteOnExit() }
+        val id3Bytes = ByteArray(9000)
+        id3Bytes[0] = 'I'.code.toByte()
+        id3Bytes[1] = 'D'.code.toByte()
+        id3Bytes[2] = '3'.code.toByte()
+        id3File.writeBytes(id3Bytes)
+        assertTrue(com.example.data.audio.AudioDownloadManager.isValidAudioFile(id3File))
+
+        val paddedMpeg = java.io.File.createTempFile("test_padded", ".mp3").apply { deleteOnExit() }
+        val paddedBytes = ByteArray(9000)
+        paddedBytes[120] = 0xFF.toByte()
+        paddedBytes[121] = 0xFB.toByte()
+        paddedBytes[122] = 0x90.toByte()
+        paddedBytes[123] = 0x00.toByte()
+        paddedMpeg.writeBytes(paddedBytes)
+        assertTrue(com.example.data.audio.AudioDownloadManager.isValidAudioFile(paddedMpeg))
+
+        val htmlFile = java.io.File.createTempFile("test_html", ".mp3").apply { deleteOnExit() }
+        val htmlContent = "<!DOCTYPE html><html><body>Error 404</body></html>" + " ".repeat(9000)
+        htmlFile.writeText(htmlContent)
+        assertFalse(com.example.data.audio.AudioDownloadManager.isValidAudioFile(htmlFile))
+
+        val tinyFile = java.io.File.createTempFile("test_tiny", ".mp3").apply { deleteOnExit() }
+        tinyFile.writeBytes(byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), 0x04))
+        assertFalse(com.example.data.audio.AudioDownloadManager.isValidAudioFile(tinyFile))
+    }
 }

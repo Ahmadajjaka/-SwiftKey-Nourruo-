@@ -154,9 +154,11 @@ class AdhanService : Service() {
             }
 
             val dao = AppDatabase.getInstance(applicationContext).noorDao()
+            val muadhin = AudioCatalog.findMuadhin(muadhinId)
             val downloaded = dao.getDownloadedAudioById("muadhin_$muadhinId")
             val localFile = downloaded?.takeIf { it.completed }?.localPath?.let { File(it) }
-                ?.takeIf { it.exists() && it.length() > 20_000L }
+                ?.takeIf { it.exists() && it.length() > 8_192L }
+            val fallbackRawRes = muadhin.rawResId ?: R.raw.adhan_makkah
 
             runCatching {
                 mediaPlayer?.release()
@@ -167,10 +169,13 @@ class AdhanService : Service() {
                             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                             .build()
                     )
-                    if (localFile != null) {
+                    if (muadhin.rawResId != null) {
+                        val rawUri = Uri.parse("android.resource://$packageName/${muadhin.rawResId}")
+                        setDataSource(applicationContext, rawUri)
+                    } else if (localFile != null) {
                         setDataSource(applicationContext, Uri.fromFile(localFile))
                     } else {
-                        val rawUri = Uri.parse("android.resource://$packageName/${R.raw.adhan_makkah}")
+                        val rawUri = Uri.parse("android.resource://$packageName/$fallbackRawRes")
                         setDataSource(applicationContext, rawUri)
                     }
                     setVolume(prefs.adhanVolume, prefs.adhanVolume)
@@ -182,10 +187,10 @@ class AdhanService : Service() {
                     start()
                 }
             }.onFailure {
-                // Fallback to bundled raw Makkah Adhan if downloaded file failed
+                // Fallback to bundled raw Adhan if downloaded file failed
                 runCatching {
                     mediaPlayer?.release()
-                    mediaPlayer = MediaPlayer.create(applicationContext, R.raw.adhan_makkah)?.apply {
+                    mediaPlayer = MediaPlayer.create(applicationContext, fallbackRawRes)?.apply {
                         setVolume(prefs.adhanVolume, prefs.adhanVolume)
                         setOnCompletionListener {
                             stopAdhanPlayback()

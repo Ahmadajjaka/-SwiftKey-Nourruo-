@@ -8,19 +8,35 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 class AudioDownloadManager(
     private val context: Context,
     private val dao: NoorDao
 ) {
+    private val ipv4FirstDns = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> {
+            val all = Dns.SYSTEM.lookup(hostname)
+            val v4 = all.filterIsInstance<Inet4Address>()
+            val others = all.filter { it !is Inet4Address }
+            return v4 + others
+        }
+    }
+
     private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .dns(ipv4FirstDns)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .retryOnConnectionFailure(true)
+        .connectTimeout(25, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)
         .build()
 
     private val progressMap = MutableStateFlow<Map<String, Float>>(emptyMap())
@@ -72,11 +88,16 @@ class AudioDownloadManager(
             progressMap.update { it + (id to 0.01f) }
             val req = Request.Builder()
                 .url(url)
-                .header("User-Agent", "NoorWaRahmaAndroid/1.0")
+                .header("Accept", "audio/mpeg, audio/*;q=0.9, */*;q=0.8")
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) NoorWaRahma/1.0")
                 .build()
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
                     error("فشل التنزيل (${resp.code})")
+                }
+                val contentType = resp.header("Content-Type").orEmpty().lowercase()
+                if (contentType.contains("text/html")) {
+                    error("الرابط أعاد صفحة غير صالحة بدلاً من الملف الصوتي")
                 }
                 val body = resp.body ?: error("ملف فارغ")
                 val totalBytes = body.contentLength()
@@ -145,14 +166,47 @@ class AudioDownloadManager(
                 ?.takeIf { isValidAudioFile(it) }
         }
 
-    private fun isValidAudioFile(file: File): Boolean {
-        if (!file.exists() || file.length() < 8_192L) return false
-        val header = ByteArray(4)
-        file.inputStream().use { it.read(header) }
-        val isId3 = header[0] == 'I'.code.toByte() && header[1] == 'D'.code.toByte() && header[2] == '3'.code.toByte()
-        val isMp3Frame = (header[0].toInt() and 0xFF) == 0xFF && (header[1].toInt() and 0xE0) == 0xE0
-        val isOgg = header[0] == 'O'.code.toByte() && header[1] == 'g'.code.toByte()
-        val isRiff = header[0] == 'R'.code.toByte() && header[1] == 'I'.code.toByte()
-        return isId3 || isMp3Frame || isOgg || isRiff
+    suspend fun resolveLocalMuadhinFile(muadhinId: String): File? =
+        withContext(Dispatchers.IO) {
+            val item = dao.getDownloadedAudioById("muadhin_$muadhinId")
+            item?.takeIf { it.completed }?.localPath?.let { File(it) }
+                ?.takeIf { isValidAudioFile(it) }
+        }
+
+    companion object {
+        internal fun isValidAudioFile(file: File): Boolean {
+            if (!file.exists() || file.length() < 8_192L) return false
+            val scanLen = minOf(8192, file.length().toInt())
+            val buffer = ByteArray(scanLen)
+            val bytesRead = file.inputStream().use { it.read(buffer) }
+            if (bytesRead < 4) return false
+
+            // Reject HTML or XML error payloads early
+            val prefix = String(buffer, 0, minOf(128, bytesRead), Charsets.UTF_8).trimStart().lowercase()
+            if (prefix.startsWith("<!doctype") || prefix.startsWith("<html") || prefix.startsWith("<?xml")) {
+                return false
+            }
+
+            // Scan first 8 KB for ID3, Ogg, RIFF, or valid MPEG Audio sync frame (allows leading zero/metadata padding)
+            for (i in 0 until bytesRead - 3) {
+                val b0 = buffer[i].toInt() and 0xFF
+                val b1 = buffer[i + 1].toInt() and 0xFF
+                val b2 = buffer[i + 2].toInt() and 0xFF
+                val b3 = buffer[i + 3].toInt() and 0xFF
+
+                val isId3 = b0 == 'I'.code && b1 == 'D'.code && b2 == '3'.code
+                val isOgg = b0 == 'O'.code && b1 == 'g'.code && b2 == 'g'.code && b3 == 'S'.code
+                val isRiff = b0 == 'R'.code && b1 == 'I'.code && b2 == 'F'.code && b3 == 'F'.code
+                val isMpegSync = b0 == 0xFF && (b1 and 0xE0) == 0xE0 &&
+                    (b1 and 0x18) != 0x08 && // not reserved MPEG version
+                    (b1 and 0x06) != 0x00 && // not reserved layer
+                    (b2 and 0xF0) != 0xF0    // not invalid bitrate index
+
+                if (isId3 || isOgg || isRiff || isMpegSync) {
+                    return true
+                }
+            }
+            return false
+        }
     }
 }

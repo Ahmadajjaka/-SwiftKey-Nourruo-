@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
@@ -144,6 +145,13 @@ class ExampleRobolectricTest {
                 .performClick()
             composeRule.waitForIdle()
         }
+
+        // Verify HomeScreen next prayer countdown flows strictly Right-to-Left (Hours -> Minutes -> Seconds)
+        val hoursBounds = composeRule.onNode(hasTestTag("countdown_hours"), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val minutesBounds = composeRule.onNode(hasTestTag("countdown_minutes"), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val secondsBounds = composeRule.onNode(hasTestTag("countdown_seconds"), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("Expected RTL hours>minutes>seconds, got hours=$hoursBounds, minutes=$minutesBounds, seconds=$secondsBounds", hoursBounds.left > minutesBounds.left)
+        assertTrue("Expected RTL minutes>seconds, got minutes=$minutesBounds, seconds=$secondsBounds", minutesBounds.left > secondsBounds.left)
 
         // Home screen renders mosque backdrop + countdown card; navigate to PrayerTimesScreen
         composeRule.onNode(hasTestTag("home_countdown_card"))

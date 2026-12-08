@@ -182,16 +182,24 @@ class NoorCoreUnitTest {
     }
 
     @Test
-    fun `muadhin catalog provides 2 offline voices and 6 verified downloadable voices`() {
+    fun `muadhin catalog provides 2 offline voices and 7 verified studio downloadable voices`() {
         val voices = com.example.data.audio.AudioCatalog.muadhins
-        assertEquals(8, voices.size)
+        assertEquals(9, voices.size)
         val bundled = voices.filter { it.rawResId != null }
         assertEquals(2, bundled.size)
         assertEquals(setOf("makkah", "madinah"), bundled.map { it.id }.toSet())
 
         val downloadableIds = voices.filter { it.rawResId == null }.map { it.id }.toSet()
         assertEquals(
-            setOf("ali_mullah", "alaqsa", "afasy_adhan", "qatami_adhan", "numani_madinah", "hamathani_adhan"),
+            setOf(
+                "afasy_adhan",
+                "nufais_adhan",
+                "alaqsa",
+                "qatami_adhan",
+                "numani_madinah",
+                "hamathani_adhan",
+                "abdulbasit_adhan"
+            ),
             downloadableIds
         )
         assertTrue(voices.filter { it.rawResId == null }.all { it.downloadUrl?.startsWith("https://") == true })

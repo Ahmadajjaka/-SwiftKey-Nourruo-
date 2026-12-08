@@ -280,12 +280,41 @@ fun PrayerTimesScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color(0xFF3E4B44)
                                 )
-                                Text(
-                                    "$hh : $mm : $ss",
-                                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp),
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF14241C)
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = hh,
+                                        style = MaterialTheme.typography.headlineMedium.copy(fontSize = 23.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF14241C)
+                                    )
+                                    Text(
+                                        text = ":",
+                                        style = MaterialTheme.typography.headlineMedium.copy(fontSize = 22.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF14241C)
+                                    )
+                                    Text(
+                                        text = mm,
+                                        style = MaterialTheme.typography.headlineMedium.copy(fontSize = 23.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF14241C)
+                                    )
+                                    Text(
+                                        text = ":",
+                                        style = MaterialTheme.typography.headlineMedium.copy(fontSize = 22.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF14241C)
+                                    )
+                                    Text(
+                                        text = ss,
+                                        style = MaterialTheme.typography.headlineMedium.copy(fontSize = 23.sp),
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF14241C)
+                                    )
+                                }
                             }
                             Box(
                                 modifier = Modifier

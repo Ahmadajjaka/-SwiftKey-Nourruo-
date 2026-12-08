@@ -231,7 +231,7 @@ fun HomeScreen(
                 // Hijri Card
                 Surface(
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(0.94f)
                         .height(106.dp)
                         .clickable { onOpenOccasions() }
                         .testTag("home_hijri_card"),
@@ -266,11 +266,11 @@ fun HomeScreen(
                     }
                 }
 
-                // Center Arched Emerald Countdown Card with Mosque backdrop
+                // Center Arched Emerald Countdown Card with Mosque backdrop (strict RTL: ساعة on right -> دقيقة -> ثانية on left)
                 Surface(
                     modifier = Modifier
-                        .weight(1.32f)
-                        .height(120.dp)
+                        .weight(1.44f)
+                        .height(124.dp)
                         .clickable { onOpenPrayerTimes() }
                         .testTag("home_countdown_card"),
                     shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 18.dp, bottomEnd = 18.dp),
@@ -299,33 +299,61 @@ fun HomeScreen(
                                 )
                         )
                         Column(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 10.dp),
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                        Text(
-                            text = "الوقت المتبقي لصلاة",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = GoldLight
-                        )
-                        Text(
-                            text = "${schedule.nextPrayer.prayerKey.titleAr} • ${schedule.locationLabel}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "$hh : $mm : $ss",
-                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
-                            fontWeight = FontWeight.Bold,
-                            color = GoldBright
-                        )
-                        Text(
-                            text = "ساعة   دقيقة   ثانية",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = Color.White.copy(alpha = 0.78f)
-                        )
+                            Text(
+                                text = "الوقت المتبقي لصلاة",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = GoldLight,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "${schedule.nextPrayer.prayerKey.titleAr} • ${schedule.locationLabel}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                            Spacer(modifier = Modifier.height(5.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("home_countdown_row"),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                CountdownUnitColumn(
+                                    value = hh,
+                                    label = "ساعة",
+                                    tag = "countdown_hours"
+                                )
+                                Text(
+                                    text = ":",
+                                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp),
+                                    fontWeight = FontWeight.Bold,
+                                    color = GoldBright.copy(alpha = 0.85f),
+                                    modifier = Modifier.padding(horizontal = 3.dp)
+                                )
+                                CountdownUnitColumn(
+                                    value = mm,
+                                    label = "دقيقة",
+                                    tag = "countdown_minutes"
+                                )
+                                Text(
+                                    text = ":",
+                                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp),
+                                    fontWeight = FontWeight.Bold,
+                                    color = GoldBright.copy(alpha = 0.85f),
+                                    modifier = Modifier.padding(horizontal = 3.dp)
+                                )
+                                CountdownUnitColumn(
+                                    value = ss,
+                                    label = "ثانية",
+                                    tag = "countdown_seconds"
+                                )
+                            }
                         }
                     }
                 }
@@ -333,7 +361,7 @@ fun HomeScreen(
                 // Gregorian Card
                 Surface(
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(0.94f)
                         .height(106.dp)
                         .clickable { onOpenOccasions() }
                         .testTag("home_gregorian_card"),
@@ -623,5 +651,33 @@ private fun HomeQuickStripCard(
             Text(title, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp), fontWeight = FontWeight.Bold)
             Text(subtitle, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+@Composable
+private fun CountdownUnitColumn(
+    value: String,
+    label: String,
+    tag: String
+) {
+    Column(
+        modifier = Modifier.testTag(tag),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp),
+            fontWeight = FontWeight.Bold,
+            color = GoldBright,
+            maxLines = 1,
+            softWrap = false
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+            color = Color.White.copy(alpha = 0.82f),
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }

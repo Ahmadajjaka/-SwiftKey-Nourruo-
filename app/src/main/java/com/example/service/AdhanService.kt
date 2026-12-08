@@ -9,6 +9,7 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
@@ -31,6 +32,7 @@ import java.io.File
 class AdhanService : Service() {
 
     private var mediaPlayer: MediaPlayer? = null
+    private var loudnessEnhancer: LoudnessEnhancer? = null
     private val serviceJob = Job()
     private val serviceScope = CoroutineScope(Dispatchers.Main + serviceJob)
 
@@ -46,6 +48,7 @@ class AdhanService : Service() {
             }
             ACTION_MUTE_ADHAN -> {
                 mediaPlayer?.setVolume(0f, 0f)
+                runCatching { loudnessEnhancer?.enabled = false }
                 isMutedFlow.value = true
                 return START_STICKY
             }
@@ -153,6 +156,18 @@ class AdhanService : Service() {
                 return@launch
             }
 
+            if (prefs.adhanVolume > 0.05f) {
+                runCatching {
+                    val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+                    val curVol = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
+                    val desiredMin = (maxVol * (0.85f * prefs.adhanVolume).coerceAtLeast(0.75f)).toInt()
+                        .coerceIn(1, maxVol)
+                    if (curVol < desiredMin) {
+                        audioManager.setStreamVolume(AudioManager.STREAM_ALARM, desiredMin, 0)
+                    }
+                }
+            }
+
             val dao = AppDatabase.getInstance(applicationContext).noorDao()
             val muadhin = AudioCatalog.findMuadhin(muadhinId)
             val downloaded = dao.getDownloadedAudioById("muadhin_$muadhinId")
@@ -184,6 +199,7 @@ class AdhanService : Service() {
                         stopSelf()
                     }
                     prepare()
+                    attachAdhanLoudnessBoost(audioSessionId, prefs.adhanVolume)
                     start()
                 }
             }.onFailure {
@@ -196,8 +212,23 @@ class AdhanService : Service() {
                             stopAdhanPlayback()
                             stopSelf()
                         }
+                        attachAdhanLoudnessBoost(audioSessionId, prefs.adhanVolume)
                         start()
                     }
+                }
+            }
+        }
+    }
+
+    private fun attachAdhanLoudnessBoost(audioSessionId: Int, volume: Float) {
+        runCatching {
+            loudnessEnhancer?.release()
+            loudnessEnhancer = null
+            if (audioSessionId != 0 && volume > 0.05f) {
+                val gainMb = (volume.coerceIn(0f, 1f) * 1100f).toInt()
+                loudnessEnhancer = LoudnessEnhancer(audioSessionId).apply {
+                    setTargetGain(gainMb)
+                    enabled = gainMb > 0
                 }
             }
         }
@@ -237,6 +268,11 @@ class AdhanService : Service() {
 
     private fun stopAdhanPlayback() {
         isPlayingFlow.value = false
+        runCatching {
+            loudnessEnhancer?.enabled = false
+            loudnessEnhancer?.release()
+        }
+        loudnessEnhancer = null
         runCatching {
             mediaPlayer?.stop()
             mediaPlayer?.release()

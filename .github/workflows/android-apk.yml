@@ -15,6 +15,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    env:
+      HAS_DEBUG_KEY: ${{ secrets.DEBUG_KEYSTORE_BASE64 != '' }}
+      HAS_RELEASE_KEY: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -29,6 +33,7 @@ jobs:
       - name: Grant execute permission
         run: chmod +x gradlew
 
+      # Restore the permanent key, or create the first key.
       - name: Restore or create persistent signing key
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
@@ -37,13 +42,8 @@ jobs:
 
           if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
             echo "$DEBUG_KEYSTORE_BASE64" | base64 --decode > debug.keystore
-            echo "Existing signing key restored."
+            echo "Existing permanent signing key restored."
           else
-            if [ "${{ github.event_name }}" = "pull_request" ]; then
-              echo "::error::Signing key is not configured."
-              exit 1
-            fi
-
             keytool -genkeypair -v \
               -keystore debug.keystore \
               -storepass android \
@@ -62,27 +62,33 @@ jobs:
             -storepass android \
             -alias androiddebugkey
 
+      # Save the first key permanently in GitHub Secrets.
       - name: Save first signing key to GitHub Secrets
-        if: ${{ secrets.DEBUG_KEYSTORE_BASE64 == '' && github.event_name != 'pull_request' }}
+        if: ${{ env.HAS_DEBUG_KEY == 'false' && github.event_name != 'pull_request' }}
         env:
           SIGNING_BOOTSTRAP_TOKEN: ${{ secrets.SIGNING_BOOTSTRAP_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
 
-          test -n "$SIGNING_BOOTSTRAP_TOKEN" || {
-            echo "::error::Missing SIGNING_BOOTSTRAP_TOKEN"
+          if [ -z "$SIGNING_BOOTSTRAP_TOKEN" ]; then
+            echo "::error::Missing SIGNING_BOOTSTRAP_TOKEN."
+            echo "::error::Configure the repository secret before building."
             exit 1
-          }
+          fi
 
           python3 -m pip install --quiet pynacl
 
           python3 <<'PY'
-          import os, json, base64, urllib.request
+          import os
+          import json
+          import base64
+          import urllib.request
           from nacl.public import PublicKey, SealedBox
 
           repo = os.environ["GITHUB_REPOSITORY"]
           token = os.environ["SIGNING_BOOTSTRAP_TOKEN"]
+
           api = f"https://api.github.com/repos/{repo}/actions/secrets"
 
           headers = {
@@ -92,30 +98,47 @@ jobs:
               "User-Agent": "Noor-Wa-Rahma"
           }
 
-          def call(url, method="GET", body=None):
-              data = None if body is None else json.dumps(body).encode()
-              req = urllib.request.Request(
-                  url, data=data, headers=headers, method=method
+          def api_call(url, method="GET", body=None):
+              data = None
+              if body is not None:
+                  data = json.dumps(body).encode("utf-8")
+
+              request = urllib.request.Request(
+                  url,
+                  data=data,
+                  headers=headers,
+                  method=method
               )
-              with urllib.request.urlopen(req) as response:
+
+              with urllib.request.urlopen(request) as response:
                   result = response.read()
                   return json.loads(result) if result else {}
 
-          with open("debug.keystore", "rb") as f:
-              value = base64.b64encode(f.read()).decode()
+          with open("debug.keystore", "rb") as file:
+              keystore_base64 = base64.b64encode(
+                  file.read()
+              ).decode("utf-8")
 
-          public = call(api + "/public-key")
-          box = SealedBox(PublicKey(base64.b64decode(public["key"])))
-          encrypted = base64.b64encode(
-              box.encrypt(value.encode())
-          ).decode()
+          public_key = api_call(api + "/public-key")
 
-          call(api + "/DEBUG_KEYSTORE_BASE64", "PUT", {
-              "encrypted_value": encrypted,
-              "key_id": public["key_id"]
-          })
+          box = SealedBox(
+              PublicKey(base64.b64decode(public_key["key"]))
+          )
 
-          print("Persistent signing key saved.")
+          encrypted_value = base64.b64encode(
+              box.encrypt(keystore_base64.encode("utf-8"))
+          ).decode("utf-8")
+
+          api_call(
+              api + "/DEBUG_KEYSTORE_BASE64",
+              "PUT",
+              {
+                  "encrypted_value": encrypted_value,
+                  "key_id": public_key["key_id"]
+              }
+          )
+
+          print("Permanent signing key saved successfully.")
           PY
 
       - name: Run Unit Tests
@@ -131,21 +154,31 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
+      # Optional release signing.
       - name: Build Signed Release APK
-        if: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.HAS_RELEASE_KEY == 'true' }}
         env:
           STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
           KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
+
+          if [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Release signing passwords are missing."
+            exit 1
+          fi
+
           echo "$KEYSTORE_BASE64" | base64 --decode > release-upload-key.jks
+
           export KEYSTORE_PATH="$GITHUB_WORKSPACE/release-upload-key.jks"
+
           ./gradlew :app:assembleRelease
+
           rm -f release-upload-key.jks
 
       - name: Upload Release APK
-        if: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.HAS_RELEASE_KEY == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: noor-wa-rahma-release-apk

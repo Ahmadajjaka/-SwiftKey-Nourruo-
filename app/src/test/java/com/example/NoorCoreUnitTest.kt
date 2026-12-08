@@ -233,4 +233,18 @@ class NoorCoreUnitTest {
         tinyFile.writeBytes(byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), 0x04))
         assertFalse(com.example.data.audio.AudioDownloadManager.isValidAudioFile(tinyFile))
     }
+
+    @Test
+    fun `default primary theme is daytime ivory light`() {
+        val defaultPrefs = com.example.data.local.UserPreferences()
+        assertEquals(1, defaultPrefs.darkMode)
+        assertEquals(
+            com.example.ui.theme.AppThemeMode.IVORY_LIGHT,
+            com.example.ui.theme.AppThemeMode.fromCode(defaultPrefs.darkMode)
+        )
+        assertEquals(
+            com.example.ui.theme.AppThemeMode.IVORY_LIGHT,
+            com.example.ui.theme.AppThemeMode.fromCode(99)
+        )
+    }
 }

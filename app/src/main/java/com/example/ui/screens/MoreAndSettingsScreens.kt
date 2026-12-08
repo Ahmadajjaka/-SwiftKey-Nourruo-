@@ -87,6 +87,7 @@ import com.example.ui.components.EightPointStarRosette
 import com.example.ui.components.NoorCurvedHeader
 import com.example.ui.components.NoorLogoEmblem
 import com.example.ui.components.SubtleIslamicPatternBg
+import com.example.ui.components.rememberSequentialPermissionsController
 import com.example.ui.theme.EmeraldDeep
 import com.example.ui.theme.EmeraldSoft
 import com.example.ui.theme.GoldChampagne
@@ -359,8 +360,10 @@ fun SettingsScreen(
     onOpenMuadhins: () -> Unit,
     onOpenPrayerSettings: () -> Unit,
     onOpenAbout: () -> Unit,
+    onRequestGpsUpdate: () -> Unit = {},
     onBack: () -> Unit
 ) {
+    val permController = rememberSequentialPermissionsController(onLocationGranted = onRequestGpsUpdate)
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri -> uri?.let(onExportBackup) }
@@ -388,8 +391,8 @@ fun SettingsScreen(
                 // Appearance
                 SettingsSectionCard("المظهر والخط") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val row1 = listOf(0 to "تلقائي", 1 to "عاجي نهاري")
-                        val row2 = listOf(3 to "أخضر وأبيض", 2 to "ليلي")
+                        val row1 = listOf(1 to "عاجي نهاري", 3 to "أخضر وأبيض")
+                        val row2 = listOf(0 to "تلقائي", 2 to "ليلي")
                         listOf(row1, row2).forEach { pair ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 pair.forEach { (mode, label) ->
@@ -422,6 +425,22 @@ fun SettingsScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = onOpenMuadhins, modifier = Modifier.weight(1f)) { Text("مكتبة المؤذنين") }
                         OutlinedButton(onClick = onOpenPrayerSettings, modifier = Modifier.weight(1f)) { Text("المحافظة والحساب") }
+                    }
+                    OutlinedButton(
+                        onClick = { permController.requestAllMissing() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_enable_permissions_button"),
+                        border = BorderStroke(1.dp, EmeraldDeep)
+                    ) {
+                        Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = EmeraldDeep, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (permController.status.allGranted) "الأذونات واستمرار الخلفية مفعّلة ✓"
+                            else "تفعيل الأذونات واستمرار العمل بالخلفية",
+                            fontWeight = FontWeight.SemiBold,
+                            color = EmeraldDeep
+                        )
                     }
                 }
 

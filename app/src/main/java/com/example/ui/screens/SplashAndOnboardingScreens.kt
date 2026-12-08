@@ -1,17 +1,5 @@
 package com.example.ui.screens
 
-import android.Manifest
-import android.app.AlarmManager
-import android.app.NotificationManager
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Build
-import android.os.PowerManager
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -72,16 +60,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import com.example.data.content.DuasData
 import com.example.ui.components.EightPointStarRosette
 import com.example.ui.components.NoorLogoEmblem
+import com.example.ui.components.rememberSequentialPermissionsController
 import com.example.ui.theme.EmeraldDark
 import com.example.ui.theme.EmeraldDeep
 import com.example.ui.theme.EmeraldNight
@@ -252,61 +239,20 @@ fun OnboardingServicesScreen(
     onFinishOnboarding: () -> Unit,
     onRequestGpsUpdate: () -> Unit
 ) {
-    val context = LocalContext.current
-    var refreshTick by remember { mutableIntStateOf(0) }
-    var runningSequential by remember { mutableStateOf(false) }
-
-    val hasNotifications = remember(refreshTick) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        } else true
-    }
-    val hasExactAlarm = remember(refreshTick) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
-        } else true
-    }
-    val hasFullScreen = remember(refreshTick) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).canUseFullScreenIntent()
-        } else true
-    }
-    val hasLocation = remember(refreshTick) {
-        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-    }
-    val ignoringBattery = remember(refreshTick) {
-        (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(context.packageName)
-    }
-
     var stepNotice by remember { mutableStateOf<String?>(null) }
 
-    val locationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        refreshTick++
-        if (result[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
-            result[Manifest.permission.ACCESS_FINE_LOCATION] == true
-        ) {
-            onRequestGpsUpdate()
-        } else {
-            stepNotice = "تم ضبط مواقيت الصلاة على دمشق افتراضياً، ويمكنك اختيار أي محافظة سورية من الإعدادات."
+    val permController = rememberSequentialPermissionsController(
+        onLocationGranted = onRequestGpsUpdate,
+        onStepNotice = { notice -> stepNotice = notice },
+        onSequenceComplete = { snapshot ->
+            if (snapshot.allCriticalGranted) {
+                onFinishOnboarding()
+            } else {
+                stepNotice = "يمكنك الضغط على «تفعيل» بجانب أي إذن متبقٍ أو المتابعة إلى الرئيسية."
+            }
         }
-        runningSequential = false
-    }
-
-    val notificationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        refreshTick++
-        if (!granted) {
-            stepNotice = "تم رفض إذن الإشعارات؛ لن تظهر تنبيهات الأذان والأذكار حتى تفعّله من الإعدادات."
-        }
-        if (runningSequential) {
-            locationLauncher.launch(
-                arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
-            )
-        }
-    }
+    )
+    val permStatus = permController.status
 
     Box(
         modifier = Modifier
@@ -352,69 +298,36 @@ fun OnboardingServicesScreen(
                 icon = Icons.Default.NotificationsActive,
                 title = "الإشعارات والأذكار",
                 subtitle = "لتنبيهات الأذان قبل الصلاة والأذكار والمناسبات",
-                granted = hasNotifications,
-                onEnable = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                }
+                granted = permStatus.hasNotifications,
+                onEnable = { permController.requestNotifications() }
             )
             PermissionStatusRow(
                 icon = Icons.Default.Alarm,
                 title = "التنبيهات الدقيقة لمواعيد الصلاة",
                 subtitle = "لتشغيل الأذان في وقته الدقيق حتى عند إغلاق التطبيق",
-                granted = hasExactAlarm,
-                onEnable = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        context.startActivity(
-                            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                                data = Uri.parse("package:${context.packageName}")
-                            }
-                        )
-                    }
-                    refreshTick++
-                }
+                granted = permStatus.hasExactAlarm,
+                onEnable = { permController.requestExactAlarm() }
             )
             PermissionStatusRow(
                 icon = Icons.Default.OpenInFull,
                 title = "شاشة الأذان بملء الشاشة",
-                subtitle = "لعرض شاشة الأذان الهادئة عند دخول وقت الصلاة",
-                granted = hasFullScreen,
-                onEnable = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        context.startActivity(
-                            Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
-                                data = Uri.parse("package:${context.packageName}")
-                            }
-                        )
-                    }
-                    refreshTick++
-                }
+                subtitle = "لعرض شاشة الأذان بملء الشاشة حتى خارج التطبيق",
+                granted = permStatus.hasFullScreenIntent,
+                onEnable = { permController.requestFullScreenIntent() }
             )
             PermissionStatusRow(
                 icon = Icons.Default.LocationOn,
-                title = "الموقع الجغرافي (اختياري)",
-                subtitle = if (hasLocation) "مفعّل لحساب مواقيت الصلاة والقبلة" else "الافتراضي: دمشق مع دعم المحافظات السورية يدوياً",
-                granted = hasLocation,
-                onEnable = {
-                    locationLauncher.launch(
-                        arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
-                    )
-                }
+                title = "الموقع الجغرافي (GPS)",
+                subtitle = if (permStatus.hasLocation) "مفعّل لحساب مواقيت الصلاة والقبلة" else "الافتراضي: دمشق مع دعم المحافظات السورية يدوياً",
+                granted = permStatus.hasLocation,
+                onEnable = { permController.requestLocation() }
             )
             PermissionStatusRow(
                 icon = Icons.Default.BatteryChargingFull,
                 title = "استمرار العمل في الخلفية",
-                subtitle = "استثناء التطبيق من قيود البطارية لضمان عدم تأخر الأذان",
-                granted = ignoringBattery,
-                onEnable = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                        )
-                    }
-                    refreshTick++
-                }
+                subtitle = "اضغط موافق للاستثناء من قيود البطارية وضمان رنين الأذان",
+                granted = permStatus.ignoringBattery,
+                onEnable = { permController.requestBatteryExemption() }
             )
 
             if (stepNotice != null) {
@@ -435,18 +348,7 @@ fun OnboardingServicesScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
             Button(
-                onClick = {
-                    runningSequential = true
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotifications) {
-                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else if (!hasLocation) {
-                        locationLauncher.launch(
-                            arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
-                        )
-                    } else {
-                        onFinishOnboarding()
-                    }
-                },
+                onClick = { permController.requestAllMissing() },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
@@ -454,7 +356,7 @@ fun OnboardingServicesScreen(
                 shape = RoundedCornerShape(28.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = EmeraldDeep)
             ) {
-                Text("تفعيل جميع الخدمات", fontWeight = FontWeight.Bold, color = Color.White)
+                Text("تفعيل جميع الأذونات والاستمرار بالخلفية", fontWeight = FontWeight.Bold, color = Color.White)
             }
 
             Spacer(modifier = Modifier.height(10.dp))

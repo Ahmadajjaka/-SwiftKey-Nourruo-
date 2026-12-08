@@ -32,11 +32,13 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Mosque
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VolunteerActivism
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,6 +71,7 @@ import com.example.domain.prayer.PrayerTimeEngine
 import com.example.ui.components.EightPointStarRosette
 import com.example.ui.components.NoorLogoEmblem
 import com.example.ui.components.SubtleIslamicPatternBg
+import com.example.ui.components.rememberSequentialPermissionsController
 import com.example.ui.theme.CardAzkarAmber
 import com.example.ui.theme.CardDuaTeal
 import com.example.ui.theme.CardPrayerIndigo
@@ -97,10 +100,12 @@ fun HomeScreen(
     onOpenOccasions: () -> Unit,
     onOpenMemorial: () -> Unit,
     onOpenSearch: () -> Unit,
-    onOpenAssistant: () -> Unit
+    onOpenAssistant: () -> Unit,
+    onRequestGpsUpdate: () -> Unit = {}
 ) {
     val (gregDateStr, weekdayAr) = HijriCalendarEngine.getGregorianFormatted(nowMillis)
     val (hh, mm, ss) = PrayerTimeEngine.formatCountdown(schedule.remainingMillis)
+    val permController = rememberSequentialPermissionsController(onLocationGranted = onRequestGpsUpdate)
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         SubtleIslamicPatternBg(modifier = Modifier.fillMaxSize())
@@ -195,7 +200,7 @@ fun HomeScreen(
                             )
                         }
                         IconButton(onClick = onOpenPrayerTimes, modifier = Modifier.testTag("home_alerts_button")) {
-                            Icon(Icons.Default.Notifications, contentDescription = "التنبيهات والمواقيت", tint = GoldLight)
+                            Icon(Icons.Default.NotificationsActive, contentDescription = "التنبيهات والمواقيت", tint = GoldLight)
                         }
                     }
 
@@ -405,6 +410,68 @@ fun HomeScreen(
                     .padding(horizontal = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (!permController.status.allCriticalGranted) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("home_permissions_banner"),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.2.dp, GoldChampagne),
+                        shadowElevation = 2.dp
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .background(EmeraldDeep.copy(alpha = 0.12f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.NotificationsActive,
+                                        contentDescription = "تفعيل الأذونات",
+                                        tint = EmeraldDeep,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "تفعيل الأذان التلقائي بملء الشاشة",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = EmeraldDeep
+                                    )
+                                    Text(
+                                        text = "اسمح بالإشعارات والعمل بالخلفية ليظهر الأذان تلقائياً حتى خارج التطبيق",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Button(
+                                onClick = { permController.requestAllMissing() },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                                    .testTag("home_enable_permissions_button"),
+                                shape = RoundedCornerShape(22.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldDeep)
+                            ) {
+                                Text(
+                                    text = "تفعيل الأذونات واستمرار العمل بالخلفية",
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)

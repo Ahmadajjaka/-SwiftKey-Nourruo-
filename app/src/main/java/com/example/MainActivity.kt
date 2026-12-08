@@ -270,7 +270,8 @@ private fun NoorAppRoot(
                         onOpenOccasions = { navController.navigate(OccasionsRoute) },
                         onOpenMemorial = { navController.navigate(MemorialRoute) },
                         onOpenSearch = { navController.navigate(SearchRoute) },
-                        onOpenAssistant = { navController.navigate(AssistantRoute) }
+                        onOpenAssistant = { navController.navigate(AssistantRoute) },
+                        onRequestGpsUpdate = { viewModel.detectGpsLocation() }
                     )
                 }
 
@@ -557,6 +558,7 @@ private fun NoorAppRoot(
                         onOpenMuadhins = { navController.navigate(MuadhinsRoute) },
                         onOpenPrayerSettings = { navController.navigate(PrayerTimesRoute) },
                         onOpenAbout = { navController.navigate(AboutRoute) },
+                        onRequestGpsUpdate = { viewModel.detectGpsLocation() },
                         onBack = { navController.popBackStack() }
                     )
                 }

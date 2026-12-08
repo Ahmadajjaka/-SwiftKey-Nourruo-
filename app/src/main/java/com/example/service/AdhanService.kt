@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
@@ -17,6 +18,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.example.R
 import com.example.data.audio.AudioCatalog
 import com.example.data.local.AppDatabase
@@ -114,7 +116,9 @@ class AdhanService : Service() {
                     .setContentText("$cityName — ${AudioCatalog.findMuadhin(muadhinId).nameAr}")
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setCategory(NotificationCompat.CATEGORY_ALARM)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                     .setOngoing(true)
+                    .setAutoCancel(false)
                     .setContentIntent(fullScreenPending)
                     .addAction(0, "إيقاف", stopPending)
                     .addAction(0, "كتم", mutePending)
@@ -130,7 +134,18 @@ class AdhanService : Service() {
                     builder.setFullScreenIntent(fullScreenPending, true)
                 }
 
-                startForeground(NOTIFICATION_ID, builder.build())
+                ServiceCompat.startForeground(
+                    this,
+                    NOTIFICATION_ID,
+                    builder.build(),
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                    } else {
+                        0
+                    }
+                )
+                // Also launch full-screen Adhan UI directly when user is unlocked outside the app
+                runCatching { startActivity(fullScreenIntent) }
                 startAdhanAudio(muadhinId)
             }
         }

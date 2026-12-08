@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -51,7 +52,17 @@ class AlarmReceiver : BroadcastReceiver() {
                     putExtra(EXTRA_CITY_NAME, cityName)
                     putExtra(EXTRA_MUADHIN_ID, muadhinId)
                 }
-                ContextCompat.startForegroundService(context, serviceIntent)
+                val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                val wakeLock = runCatching {
+                    pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "noor:AdhanDispatch")?.apply {
+                        acquire(10_000L)
+                    }
+                }.getOrNull()
+                try {
+                    ContextCompat.startForegroundService(context, serviceIntent)
+                } finally {
+                    runCatching { if (wakeLock?.isHeld == true) wakeLock.release() }
+                }
 
                 val pendingResult = runCatching { goAsync() }.getOrNull()
                 CoroutineScope(Dispatchers.IO).launch {

@@ -20,7 +20,7 @@ enum class AppThemeMode(val code: Int) {
     GREEN_WHITE(3);
 
     companion object {
-        fun fromCode(code: Int): AppThemeMode = entries.firstOrNull { it.code == code } ?: SYSTEM
+        fun fromCode(code: Int): AppThemeMode = entries.firstOrNull { it.code == code } ?: IVORY_LIGHT
     }
 }
 
@@ -99,7 +99,7 @@ val NoorShapes = Shapes(
 
 @Composable
 fun NoorWaRahmaTheme(
-    themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    themeMode: AppThemeMode = AppThemeMode.IVORY_LIGHT,
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {

@@ -21,7 +21,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 @Serializable
 data class UserPreferences(
     val onboardingCompleted: Boolean = false,
-    val darkMode: Int = 0, // 0=System, 1=Light, 2=Dark
+    val darkMode: Int = 1, // 0=System, 1=Ivory Light (default), 2=Dark, 3=GreenWhite
     val mushafNightMode: Boolean = false,
     val mushafPageMode: Boolean = true, // true=604 pages Mushaf, false=Surah reading mode
     val quranFontScale: Float = 1.0f,
@@ -112,7 +112,7 @@ class UserPreferencesRepository(private val context: Context) {
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { p ->
         UserPreferences(
             onboardingCompleted = p[Keys.ONBOARDING] ?: false,
-            darkMode = p[Keys.DARK_MODE] ?: 0,
+            darkMode = p[Keys.DARK_MODE] ?: 1,
             mushafNightMode = p[Keys.MUSHAF_NIGHT] ?: false,
             mushafPageMode = p[Keys.MUSHAF_PAGE_MODE] ?: true,
             quranFontScale = p[Keys.FONT_SCALE] ?: 1.0f,

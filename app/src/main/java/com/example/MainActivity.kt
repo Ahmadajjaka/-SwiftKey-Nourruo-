@@ -330,32 +330,6 @@ private fun NoorAppRoot(
                         },
                         onTogglePlayPause = { viewModel.playerController.togglePlayPause() },
                         onOpenAudioFullPlayer = { navController.navigate(QuranAudioRoute) },
-                        onOpenSearch = { navController.navigate(SearchRoute) },
-                        onBack = { navController.popBackStack() }
-                    )
-                }
-
-                composable<QuranAudioRoute> {
-                    QuranAudioScreen(
-                        surahs = surahs,
-                        audioState = audioState,
-                        downloadedAudio = downloadedAudio,
-                        downloadProgress = downloadProgress,
-                        onSelectReciter = { viewModel.playerController.setReciter(it) },
-                        onPlaySurah = { sNum ->
-                            viewModel.playerController.playSurah(sNum, audioState.reciterId)
-                        },
-                        onTogglePlayPause = { viewModel.playerController.togglePlayPause() },
-                        onSeekTo = { viewModel.playerController.seekTo(it) },
-                        onSeekBy = { viewModel.playerController.seekBy(it) },
-                        onToggleRepeatAyah = { viewModel.playerController.toggleRepeatAyah() },
-                        onToggleRepeatSurah = { viewModel.playerController.toggleRepeatSurah() },
-                        onToggleContinuous = { viewModel.playerController.toggleContinuousSurahs() },
-                        onSetSpeed = { viewModel.playerController.setSpeed(it) },
-                        onDownloadSurah = { reciter, surah ->
-                            viewModel.downloadSurah(reciter, surah.number, surah.name)
-                        },
-                        onDeleteDownload = { viewModel.deleteDownloadedAudio(it) },
                         onBack = { navController.popBackStack() }
                     )
                 }
@@ -363,7 +337,7 @@ private fun NoorAppRoot(
                 composable<AzkarRoute> { entry ->
                     val args = entry.toRoute<AzkarRoute>()
                     AzkarScreen(
-                        initialCategoryId = args.categoryId,
+                        categoryId = args.categoryId,
                         favorites = favorites,
                         onToggleFavorite = { dhikr ->
                             viewModel.toggleFavorite(
@@ -483,7 +457,7 @@ private fun NoorAppRoot(
                 composable<SearchRoute> {
                     GlobalSearchScreen(
                         results = searchResults,
-                        onQueryChange = { viewModel.runGlobalSearch(it) },
+                        onQueryChange = { q -> viewModel.runGlobalSearch(q) },
                         onOpenPage = { pageNum ->
                             viewModel.setMushafPageMode(true)
                             navController.navigate(QuranReaderRoute(page = pageNum, surah = 1))
@@ -511,9 +485,7 @@ private fun NoorAppRoot(
                         downloadedAudio = downloadedAudio,
                         downloadProgress = downloadProgress,
                         onSelectMuadhin = { viewModel.setSelectedMuadhin(it) },
-                        onPreviewMuadhin = { id ->
-                            viewModel.playerController.previewMuadhin(id)
-                        },
+                        onPreviewMuadhin = { id -> viewModel.playerController.previewMuadhin(id) },
                         onDownloadMuadhin = { viewModel.downloadMuadhin(it) },
                         onDeleteDownload = { viewModel.deleteDownloadedAudio(it) },
                         onBack = { navController.popBackStack() }
@@ -573,12 +545,18 @@ private fun NoorAppRoot(
 
 private fun navigateToDeepLink(navController: NavHostController, route: String) {
     val destination: Any = when (route) {
+        "home" -> HomeRoute
+        "quran", "quran_index" -> QuranIndexRoute
+        "tasbih" -> TasbihRoute
+        "duas" -> DuasRoute
+        "azkar", "morning_azkar" -> AzkarRoute("morning")
+        "evening_azkar" -> AzkarRoute("evening")
+        "qibla" -> QiblaRoute
+        "settings" -> SettingsRoute
         "surah_18" -> QuranReaderRoute(page = 293, surah = 18)
         "surah_67" -> QuranReaderRoute(page = 562, surah = 67)
         "salawat" -> SalawatRoute
         "kursi" -> KursiRoute
-        "morning_azkar" -> AzkarRoute("morning")
-        "evening_azkar" -> AzkarRoute("evening")
         "deceased" -> MemorialRoute
         "occasions" -> OccasionsRoute
         "prayer_times" -> PrayerTimesRoute

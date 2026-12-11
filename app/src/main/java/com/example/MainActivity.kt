@@ -330,6 +330,32 @@ private fun NoorAppRoot(
                         },
                         onTogglePlayPause = { viewModel.playerController.togglePlayPause() },
                         onOpenAudioFullPlayer = { navController.navigate(QuranAudioRoute) },
+                        onOpenSearch = { navController.navigate(SearchRoute) },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+
+                composable<QuranAudioRoute> {
+                    QuranAudioScreen(
+                        surahs = surahs,
+                        audioState = audioState,
+                        downloadedAudio = downloadedAudio,
+                        downloadProgress = downloadProgress,
+                        onSelectReciter = { viewModel.playerController.setReciter(it) },
+                        onPlaySurah = { sNum ->
+                            viewModel.playerController.playSurah(sNum, audioState.reciterId)
+                        },
+                        onTogglePlayPause = { viewModel.playerController.togglePlayPause() },
+                        onSeekTo = { viewModel.playerController.seekTo(it) },
+                        onSeekBy = { viewModel.playerController.seekBy(it) },
+                        onToggleRepeatAyah = { viewModel.playerController.toggleRepeatAyah() },
+                        onToggleRepeatSurah = { viewModel.playerController.toggleRepeatSurah() },
+                        onToggleContinuous = { viewModel.playerController.toggleContinuousSurahs() },
+                        onSetSpeed = { viewModel.playerController.setSpeed(it) },
+                        onDownloadSurah = { reciter, surah ->
+                            viewModel.downloadSurah(reciter, surah.number, surah.name)
+                        },
+                        onDeleteDownload = { viewModel.deleteDownloadedAudio(it) },
                         onBack = { navController.popBackStack() }
                     )
                 }
@@ -337,7 +363,7 @@ private fun NoorAppRoot(
                 composable<AzkarRoute> { entry ->
                     val args = entry.toRoute<AzkarRoute>()
                     AzkarScreen(
-                        categoryId = args.categoryId,
+                        initialCategoryId = args.categoryId,
                         favorites = favorites,
                         onToggleFavorite = { dhikr ->
                             viewModel.toggleFavorite(
@@ -457,7 +483,7 @@ private fun NoorAppRoot(
                 composable<SearchRoute> {
                     GlobalSearchScreen(
                         results = searchResults,
-                        onQueryChange = { q -> viewModel.runGlobalSearch(q) },
+                        onQueryChange = { viewModel.runGlobalSearch(it) },
                         onOpenPage = { pageNum ->
                             viewModel.setMushafPageMode(true)
                             navController.navigate(QuranReaderRoute(page = pageNum, surah = 1))
@@ -485,7 +511,9 @@ private fun NoorAppRoot(
                         downloadedAudio = downloadedAudio,
                         downloadProgress = downloadProgress,
                         onSelectMuadhin = { viewModel.setSelectedMuadhin(it) },
-                        onPreviewMuadhin = { id -> viewModel.playerController.previewMuadhin(id) },
+                        onPreviewMuadhin = { id ->
+                            viewModel.playerController.previewMuadhin(id)
+                        },
                         onDownloadMuadhin = { viewModel.downloadMuadhin(it) },
                         onDeleteDownload = { viewModel.deleteDownloadedAudio(it) },
                         onBack = { navController.popBackStack() }

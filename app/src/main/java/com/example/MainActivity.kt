@@ -192,7 +192,11 @@ private fun NoorAppRoot(
 
     LaunchedEffect(pendingDeepLink, currentDest) {
         val dl = pendingDeepLink
-        if (!dl.isNullOrBlank() && currentDest != null && !currentDest.hasRoute<SplashRoute>()) {
+        if (!dl.isNullOrBlank() &&
+            currentDest != null &&
+            !currentDest.hasRoute<SplashRoute>() &&
+            !currentDest.hasRoute<OnboardingRoute>()
+        ) {
             navigateToDeepLink(navController, dl)
             onConsumeDeepLink()
         }
@@ -573,12 +577,18 @@ private fun NoorAppRoot(
 
 private fun navigateToDeepLink(navController: NavHostController, route: String) {
     val destination: Any = when (route) {
+        "home" -> HomeRoute
+        "quran", "quran_index" -> QuranIndexRoute
+        "tasbih" -> TasbihRoute
+        "duas" -> DuasRoute
+        "azkar", "morning_azkar" -> AzkarRoute("morning")
+        "evening_azkar" -> AzkarRoute("evening")
+        "qibla" -> QiblaRoute
+        "settings" -> SettingsRoute
         "surah_18" -> QuranReaderRoute(page = 293, surah = 18)
         "surah_67" -> QuranReaderRoute(page = 562, surah = 67)
         "salawat" -> SalawatRoute
         "kursi" -> KursiRoute
-        "morning_azkar" -> AzkarRoute("morning")
-        "evening_azkar" -> AzkarRoute("evening")
         "deceased" -> MemorialRoute
         "occasions" -> OccasionsRoute
         "prayer_times" -> PrayerTimesRoute

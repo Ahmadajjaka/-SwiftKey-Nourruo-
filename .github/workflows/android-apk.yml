@@ -3,7 +3,7 @@ name: Build Noor wa Rahma APK
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, tv-androidtv]
   pull_request:
     branches: [main, master]
   workflow_dispatch:

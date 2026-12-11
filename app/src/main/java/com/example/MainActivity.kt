@@ -192,7 +192,11 @@ private fun NoorAppRoot(
 
     LaunchedEffect(pendingDeepLink, currentDest) {
         val dl = pendingDeepLink
-        if (!dl.isNullOrBlank() && currentDest != null && !currentDest.hasRoute<SplashRoute>()) {
+        if (!dl.isNullOrBlank() &&
+            currentDest != null &&
+            !currentDest.hasRoute<SplashRoute>() &&
+            !currentDest.hasRoute<OnboardingRoute>()
+        ) {
             navigateToDeepLink(navController, dl)
             onConsumeDeepLink()
         }
